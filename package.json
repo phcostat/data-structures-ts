@@ -1,0 +1,13 @@
+{
+    "description": "Classic data structures implemented from scratch in TypeScript, with tests and complexity notes.",
+    "engines": {
+        "node": ">=22"
+    },
+    "license": "MIT",
+    "name": "data-structures-ts",
+    "scripts": {
+        "test": "node --test tests/*.test.ts"
+    },
+    "type": "module",
+    "version": "0.1.0"
+}
