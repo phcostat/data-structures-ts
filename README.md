@@ -12,10 +12,11 @@ algorithms and data structures coursework at ICMC-USP.
 | [`Stack<T>`](src/stack.ts) | Dynamic array | `push` / `pop` / `peek` — amortized O(1) |
 | [`Queue<T>`](src/queue.ts) | Singly linked list (head + tail) | `enqueue` / `dequeue` / `peek` — O(1) |
 | [`BinarySearchTree<T>`](src/binary-search-tree.ts) | Unbalanced BST with custom comparator | `insert` / `has` / `remove` — O(h); traversals — O(n) |
+| [`AvlTree<T>`](src/avl-tree.ts) | Self-balancing BST (rotations, cached heights) | `insert` / `has` / `remove` — O(log n) guaranteed |
 
-All three are generic and iterable (stack: top → bottom, queue: front → back,
-tree: ascending order). Stack and queue return `undefined` instead of throwing
-when read while empty; the tree is a set, so inserting a duplicate is a no-op
+All four are generic and iterable (stack: top → bottom, queue: front → back,
+trees: ascending order). Stack and queue return `undefined` instead of throwing
+when read while empty; both trees are sets, so inserting a duplicate is a no-op
 that reports `false`.
 
 ### Why an unbalanced BST first?
@@ -25,8 +26,13 @@ left subtree sorts before the node, everything in the right subtree after it,
 so an in-order traversal yields ascending order. The trade-off is height:
 operations cost O(h), and inserting already-sorted values degenerates the
 tree into a linked list (h = n) — the tests demonstrate this explicitly.
-Self-balancing variants (AVL, red-black) exist precisely to bound h by
-O(log n), and are the planned follow-up.
+Self-balancing variants exist precisely to bound h by O(log n) — that is
+what `AvlTree` adds: each node caches its subtree height, and rotations
+(single for left-left/right-right, double for left-right/right-left)
+restore the invariant |height(left) − height(right)| ≤ 1 after every
+insert and remove. The tests insert 1..1000 in sorted order: the plain
+BST degenerates to height 999, the AVL tree stays at height ≤ 13, and
+`isBalanced()` verifies the invariant directly.
 
 ### Why a linked list for the queue?
 
@@ -38,7 +44,7 @@ element.
 ## Usage
 
 ```ts
-import { Stack, Queue, BinarySearchTree } from "./src/index.ts";
+import { Stack, Queue, BinarySearchTree, AvlTree } from "./src/index.ts";
 
 const stack = new Stack<number>();
 stack.push(1);
@@ -55,6 +61,10 @@ tree.has(6); // true
 tree.inOrder(); // [1, 3, 6, 8, 10]
 tree.remove(3);
 tree.inOrder(); // [1, 6, 8, 10]
+
+const avl = new AvlTree([10, 20, 30, 40, 50]); // sorted input, still balanced
+avl.height; // 2 — rotations keep it logarithmic
+avl.isBalanced(); // true
 ```
 
 ## Running the tests
@@ -71,7 +81,7 @@ npm test
 - [x] Stack
 - [x] Queue
 - [x] Binary search tree (insert, search, traversals, removal)
-- [ ] Self-balancing tree (AVL)
+- [x] Self-balancing tree (AVL rotations, balance invariant verified in tests)
 - [ ] Hash table with separate chaining
 - [ ] Binary heap / priority queue
 - [ ] Graph with BFS and DFS
