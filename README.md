@@ -14,9 +14,12 @@ algorithms and data structures coursework at ICMC-USP.
 | [`BinarySearchTree<T>`](src/binary-search-tree.ts) | Unbalanced BST with custom comparator | `insert` / `has` / `remove` — O(h); traversals — O(n) |
 | [`AvlTree<T>`](src/avl-tree.ts) | Self-balancing BST (rotations, cached heights) | `insert` / `has` / `remove` — O(log n) guaranteed |
 | [`HashTable<K, V>`](src/hash-table.ts) | Separate chaining, rehash at load factor 0.75 | `set` / `get` / `has` / `delete` — expected O(1) |
+| [`BinaryHeap<T>`](src/binary-heap.ts) | Array-backed complete binary tree (implicit links) | `push` / `pop` — O(log n); `peek` — O(1); heapify — O(n) |
+| [`PriorityQueue<T>`](src/binary-heap.ts) | Thin wrapper over `BinaryHeap` | `enqueue` / `dequeue` by priority — O(log n) |
 
-All five are generic and iterable (stack: top → bottom, queue: front → back,
-trees: ascending order, hash table: `[key, value]` pairs in bucket order).
+All are generic and iterable (stack: top → bottom, queue: front → back,
+trees: ascending order, hash table: `[key, value]` pairs in bucket order,
+heap: internal heap order — extremum first, the rest not sorted).
 Stack and queue return `undefined` instead of throwing when read while empty;
 both trees are sets, so inserting a duplicate is a no-op that reports `false`;
 `HashTable.set` likewise reports whether the key was new or replaced.
@@ -49,6 +52,22 @@ one chain, still correct) and check that 1,000 sequential integer keys spread
 out with short chains after rehashing. Strings are hashed with FNV-1a and
 integers with a multiplicative mix; other key types take a custom `hashFn`.
 
+### Why is the heap only "heap-ordered", not sorted?
+
+A priority queue only ever needs the extremum, so the heap maintains a
+weaker invariant than a search tree: each parent sorts before its children,
+and nothing is promised between siblings or across branches. That is enough
+to keep the minimum (by default) at the root, and it is what makes updates
+cheap — `push` appends at the end of the array and bubbles up one path to
+the root, `pop` moves the last element to the root and sifts it down one
+path, both O(log n). The tree is implicit in the array (children of `i` at
+`2i + 1` and `2i + 2`), so there are no node objects or pointers. Building
+from an existing iterable uses Floyd's bottom-up heapify in O(n), faster
+than inserting one by one. The tests drain 1,000 pseudo-random values in
+fully sorted order (heapsort) and verify the invariant directly with
+`isHeap()`. Note a binary heap is not stable: equal priorities may leave in
+any order.
+
 ### Why a linked list for the queue?
 
 Removing from the front of an array (`Array.prototype.shift`) is O(n)
@@ -59,7 +78,15 @@ element.
 ## Usage
 
 ```ts
-import { Stack, Queue, BinarySearchTree, AvlTree, HashTable } from "./src/index.ts";
+import {
+  Stack,
+  Queue,
+  BinarySearchTree,
+  AvlTree,
+  HashTable,
+  BinaryHeap,
+  PriorityQueue,
+} from "./src/index.ts";
 
 const stack = new Stack<number>();
 stack.push(1);
@@ -86,6 +113,20 @@ table.set("answer", 42);
 table.get("answer"); // 42
 table.has("missing"); // false
 table.delete("answer"); // true
+
+const heap = new BinaryHeap([5, 1, 9, 3]);
+heap.peek(); // 1 — min-heap by default
+heap.pop(); // 1
+heap.pop(); // 3
+
+const tasks = new PriorityQueue(
+  [
+    { name: "write docs", priority: 3 },
+    { name: "fix outage", priority: 1 },
+  ],
+  (a, b) => a.priority - b.priority,
+);
+tasks.dequeue()?.name; // "fix outage" — priority order, not arrival order
 ```
 
 ## Running the tests
@@ -104,7 +145,7 @@ npm test
 - [x] Binary search tree (insert, search, traversals, removal)
 - [x] Self-balancing tree (AVL rotations, balance invariant verified in tests)
 - [x] Hash table with separate chaining (rehash at load factor 0.75, custom hash support)
-- [ ] Binary heap / priority queue
+- [x] Binary heap / priority queue (array-backed, O(n) heapify, invariant verified in tests)
 - [ ] Graph with BFS and DFS
 
 ## License
