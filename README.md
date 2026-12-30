@@ -16,10 +16,12 @@ algorithms and data structures coursework at ICMC-USP.
 | [`HashTable<K, V>`](src/hash-table.ts) | Separate chaining, rehash at load factor 0.75 | `set` / `get` / `has` / `delete` — expected O(1) |
 | [`BinaryHeap<T>`](src/binary-heap.ts) | Array-backed complete binary tree (implicit links) | `push` / `pop` — O(log n); `peek` — O(1); heapify — O(n) |
 | [`PriorityQueue<T>`](src/binary-heap.ts) | Thin wrapper over `BinaryHeap` | `enqueue` / `dequeue` by priority — O(log n) |
+| [`Graph<T>`](src/graph.ts) | Adjacency list (`Map` of `Set`s), directed or undirected | `addEdge` / `hasEdge` — O(1); `bfs` / `dfs` / `shortestPath` — O(V + E) |
 
 All are generic and iterable (stack: top → bottom, queue: front → back,
 trees: ascending order, hash table: `[key, value]` pairs in bucket order,
-heap: internal heap order — extremum first, the rest not sorted).
+heap: internal heap order — extremum first, the rest not sorted,
+graph: vertices in insertion order).
 Stack and queue return `undefined` instead of throwing when read while empty;
 both trees are sets, so inserting a duplicate is a no-op that reports `false`;
 `HashTable.set` likewise reports whether the key was new or replaced.
@@ -68,6 +70,22 @@ fully sorted order (heapsort) and verify the invariant directly with
 `isHeap()`. Note a binary heap is not stable: equal priorities may leave in
 any order.
 
+### Why an adjacency list for the graph?
+
+A graph can be stored as a matrix (one cell per vertex pair) or as lists of
+neighbours. The matrix costs O(V²) memory and O(V) just to enumerate one
+vertex's neighbours — only worth it for dense graphs. Real graphs (road
+maps, dependencies, social networks) are sparse, so `Graph` stores only the
+edges that exist: a `Map` from vertex to a `Set` of neighbours, O(V + E)
+memory, O(1) edge lookup, neighbour iteration in O(degree), and insertion
+order preserved so traversals are deterministic. BFS and DFS are the same
+search with a different frontier — this package's own `Queue` explores
+level by level, its `Stack` dives down one path first (iteratively, so deep
+graphs cannot overflow the call stack). Because BFS reaches vertices in
+increasing distance, the parent recorded on first discovery yields a
+shortest path in edges; the tests cross a 20×20 grid corner to corner in
+exactly the Manhattan-optimal 38 steps.
+
 ### Why a linked list for the queue?
 
 Removing from the front of an array (`Array.prototype.shift`) is O(n)
@@ -86,6 +104,7 @@ import {
   HashTable,
   BinaryHeap,
   PriorityQueue,
+  Graph,
 } from "./src/index.ts";
 
 const stack = new Stack<number>();
@@ -127,6 +146,16 @@ const tasks = new PriorityQueue(
   (a, b) => a.priority - b.priority,
 );
 tasks.dequeue()?.name; // "fix outage" — priority order, not arrival order
+
+const graph = new Graph<string>();
+graph.addEdge("A", "B");
+graph.addEdge("A", "C");
+graph.addEdge("B", "D");
+graph.addEdge("C", "D");
+graph.addEdge("D", "E");
+graph.bfs("A"); // ["A", "B", "C", "D", "E"] — level by level
+graph.dfs("A"); // ["A", "B", "D", "C", "E"] — dives first
+graph.shortestPath("A", "E"); // ["A", "B", "D", "E"]
 ```
 
 ## Running the tests
@@ -146,7 +175,10 @@ npm test
 - [x] Self-balancing tree (AVL rotations, balance invariant verified in tests)
 - [x] Hash table with separate chaining (rehash at load factor 0.75, custom hash support)
 - [x] Binary heap / priority queue (array-backed, O(n) heapify, invariant verified in tests)
-- [ ] Graph with BFS and DFS
+- [x] Graph with BFS and DFS (adjacency list, directed/undirected, shortest path)
+- [ ] Weighted graph + Dijkstra (using this package's `PriorityQueue`)
+- [ ] Union-find (disjoint set) with path compression
+- [ ] Trie (prefix tree)
 
 ## License
 

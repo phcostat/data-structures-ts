@@ -6,3 +6,5 @@ export { AvlTree } from "./avl-tree.ts";
 export { HashTable } from "./hash-table.ts";
 export type { HashTableOptions } from "./hash-table.ts";
 export { BinaryHeap, PriorityQueue } from "./binary-heap.ts";
+export { Graph } from "./graph.ts";
+export type { GraphOptions } from "./graph.ts";
