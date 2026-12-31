@@ -17,11 +17,12 @@ algorithms and data structures coursework at ICMC-USP.
 | [`BinaryHeap<T>`](src/binary-heap.ts) | Array-backed complete binary tree (implicit links) | `push` / `pop` — O(log n); `peek` — O(1); heapify — O(n) |
 | [`PriorityQueue<T>`](src/binary-heap.ts) | Thin wrapper over `BinaryHeap` | `enqueue` / `dequeue` by priority — O(log n) |
 | [`Graph<T>`](src/graph.ts) | Adjacency list (`Map` of `Set`s), directed or undirected | `addEdge` / `hasEdge` — O(1); `bfs` / `dfs` / `shortestPath` — O(V + E) |
+| [`WeightedGraph<T>`](src/weighted-graph.ts) | Adjacency list with edge weights, directed or undirected | `dijkstra` / `shortestPath` — O((V + E) log V) via `PriorityQueue` |
 
 All are generic and iterable (stack: top → bottom, queue: front → back,
 trees: ascending order, hash table: `[key, value]` pairs in bucket order,
 heap: internal heap order — extremum first, the rest not sorted,
-graph: vertices in insertion order).
+graphs: vertices in insertion order).
 Stack and queue return `undefined` instead of throwing when read while empty;
 both trees are sets, so inserting a duplicate is a no-op that reports `false`;
 `HashTable.set` likewise reports whether the key was new or replaced.
@@ -86,6 +87,22 @@ increasing distance, the parent recorded on first discovery yields a
 shortest path in edges; the tests cross a 20×20 grid corner to corner in
 exactly the Manhattan-optimal 38 steps.
 
+### Why does Dijkstra need a priority queue (and non-negative weights)?
+
+BFS finds shortest paths only because every edge costs the same, so
+"first reached" means "fewest edges". With weighted edges the cheapest
+route may use more edges, and the frontier has to be ordered by cost
+instead of arrival: Dijkstra always expands the unsettled vertex with
+the smallest tentative distance, using this package's own
+`PriorityQueue`. Settling that vertex greedily is safe only when no
+edge can reduce a distance later — hence weights must be finite and
+non-negative, enforced by `addEdge` (negative edges need Bellman–Ford).
+The queue has no decrease-key, so a better distance is simply enqueued
+again and the stale entry is skipped when it pops (lazy deletion),
+keeping the total at O((V + E) log V). The tests check Dijkstra against
+a Bellman–Ford reference on random graphs, and against the classic trap
+where the direct edge is the expensive one.
+
 ### Why a linked list for the queue?
 
 Removing from the front of an array (`Array.prototype.shift`) is O(n)
@@ -105,6 +122,7 @@ import {
   BinaryHeap,
   PriorityQueue,
   Graph,
+  WeightedGraph,
 } from "./src/index.ts";
 
 const stack = new Stack<number>();
@@ -156,6 +174,14 @@ graph.addEdge("D", "E");
 graph.bfs("A"); // ["A", "B", "C", "D", "E"] — level by level
 graph.dfs("A"); // ["A", "B", "D", "C", "E"] — dives first
 graph.shortestPath("A", "E"); // ["A", "B", "D", "E"]
+
+const routes = new WeightedGraph<string>();
+routes.addEdge("home", "park", 2);
+routes.addEdge("park", "school", 2);
+routes.addEdge("home", "school", 10); // direct, but expensive
+routes.shortestPath("home", "school");
+// { path: ["home", "park", "school"], distance: 4 }
+routes.dijkstra("home"); // Map { "home" => 0, "park" => 2, "school" => 4 }
 ```
 
 ## Running the tests
@@ -176,7 +202,7 @@ npm test
 - [x] Hash table with separate chaining (rehash at load factor 0.75, custom hash support)
 - [x] Binary heap / priority queue (array-backed, O(n) heapify, invariant verified in tests)
 - [x] Graph with BFS and DFS (adjacency list, directed/undirected, shortest path)
-- [ ] Weighted graph + Dijkstra (using this package's `PriorityQueue`)
+- [x] Weighted graph + Dijkstra (using this package's `PriorityQueue`, lazy deletion, verified against Bellman–Ford in tests)
 - [ ] Union-find (disjoint set) with path compression
 - [ ] Trie (prefix tree)
 
