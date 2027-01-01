@@ -18,11 +18,12 @@ algorithms and data structures coursework at ICMC-USP.
 | [`PriorityQueue<T>`](src/binary-heap.ts) | Thin wrapper over `BinaryHeap` | `enqueue` / `dequeue` by priority — O(log n) |
 | [`Graph<T>`](src/graph.ts) | Adjacency list (`Map` of `Set`s), directed or undirected | `addEdge` / `hasEdge` — O(1); `bfs` / `dfs` / `shortestPath` — O(V + E) |
 | [`WeightedGraph<T>`](src/weighted-graph.ts) | Adjacency list with edge weights, directed or undirected | `dijkstra` / `shortestPath` — O((V + E) log V) via `PriorityQueue` |
+| [`UnionFind<T>`](src/union-find.ts) | Disjoint-set forest (parent pointers) | `union` / `find` / `connected` — α(n) amortized (path compression + union by size) |
 
 All are generic and iterable (stack: top → bottom, queue: front → back,
 trees: ascending order, hash table: `[key, value]` pairs in bucket order,
 heap: internal heap order — extremum first, the rest not sorted,
-graphs: vertices in insertion order).
+graphs: vertices in insertion order, union-find: elements in insertion order).
 Stack and queue return `undefined` instead of throwing when read while empty;
 both trees are sets, so inserting a duplicate is a no-op that reports `false`;
 `HashTable.set` likewise reports whether the key was new or replaced.
@@ -103,6 +104,24 @@ keeping the total at O((V + E) log V). The tests check Dijkstra against
 a Bellman–Ford reference on random graphs, and against the classic trap
 where the direct edge is the expensive one.
 
+### Why is union-find almost O(1)?
+
+Union-find maintains a partition — which elements belong together — as a
+forest of parent pointers, one tree per set, the root acting as the set's
+representative. Naively those trees can degenerate into chains and `find`
+becomes O(n), the same trap as the unbalanced BST. Two cheap heuristics
+prevent it: union by size always hangs the smaller tree under the larger
+root (bounding height by O(log n)), and path compression re-points every
+node visited during a `find` straight at the root, so the next lookup on
+those elements is a single hop. Together the amortized cost is α(n), the
+inverse Ackermann function — at most 4 for any input that fits in memory.
+This is exactly the connectivity oracle Kruskal's minimum-spanning-tree
+algorithm needs: sort edges by weight, keep an edge iff its endpoints are
+still in different sets. `union` returning `false` *is* the cycle test, and
+the tests build a minimum spanning tree that way, cross-check 200 random
+unions against a naive reachability model, and merge a 1,000-element chain
+into a single component.
+
 ### Why a linked list for the queue?
 
 Removing from the front of an array (`Array.prototype.shift`) is O(n)
@@ -123,6 +142,7 @@ import {
   PriorityQueue,
   Graph,
   WeightedGraph,
+  UnionFind,
 } from "./src/index.ts";
 
 const stack = new Stack<number>();
@@ -182,6 +202,14 @@ routes.addEdge("home", "school", 10); // direct, but expensive
 routes.shortestPath("home", "school");
 // { path: ["home", "park", "school"], distance: 4 }
 routes.dijkstra("home"); // Map { "home" => 0, "park" => 2, "school" => 4 }
+
+const sets = new UnionFind(["A", "B", "C", "D"]);
+sets.union("A", "B"); // true — two sets merged
+sets.union("B", "C"); // true
+sets.connected("A", "C"); // true — same set, via B
+sets.union("A", "C"); // false — already one set (Kruskal: would close a cycle)
+sets.componentCount; // 2 — {A, B, C} and {D}
+sets.components(); // [["A", "B", "C"], ["D"]]
 ```
 
 ## Running the tests
@@ -203,7 +231,7 @@ npm test
 - [x] Binary heap / priority queue (array-backed, O(n) heapify, invariant verified in tests)
 - [x] Graph with BFS and DFS (adjacency list, directed/undirected, shortest path)
 - [x] Weighted graph + Dijkstra (using this package's `PriorityQueue`, lazy deletion, verified against Bellman–Ford in tests)
-- [ ] Union-find (disjoint set) with path compression
+- [x] Union-find (disjoint set) with path compression and union by size (Kruskal MST verified in tests)
 - [ ] Trie (prefix tree)
 
 ## License

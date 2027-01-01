@@ -10,3 +10,4 @@ export { Graph } from "./graph.ts";
 export type { GraphOptions } from "./graph.ts";
 export { WeightedGraph } from "./weighted-graph.ts";
 export type { ShortestPath, WeightedEdge } from "./weighted-graph.ts";
+export { UnionFind } from "./union-find.ts";
